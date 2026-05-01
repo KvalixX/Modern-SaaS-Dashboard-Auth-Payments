@@ -1,0 +1,93 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  password         String
+  name             String?
+  avatarUrl        String?
+  role             String    @default("USER")
+  isVerified       Boolean   @default(false)
+  resetPasswordToken   String?
+  resetPasswordExpires DateTime?
+  verificationToken    String?
+  hasCompletedOnboarding Boolean @default(false)
+  
+  stripeCustomerId String?   @unique
+  plan             String    @default("FREE")
+  
+  subscription     Subscription?
+  projects         Project[]
+  activityLogs     ActivityLog[]
+  
+  teamId           String?
+  team             Team?     @relation("TeamMembers", fields: [teamId], references: [id])
+  ownedTeam        Team?     @relation("TeamOwner")
+  invitationsSent  TeamInvitation[] @relation("InvitationsSent")
+  
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  ownerId     String   @unique
+  owner       User     @relation("TeamOwner", fields: [ownerId], references: [id])
+  members     User[]   @relation("TeamMembers")
+  invitations TeamInvitation[] @relation("TeamInvitations")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  action      String   // e.g. "PROJECT_CREATED", "LOGIN", "PAYMENT_SUCCESS"
+  description String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  stripeSubscriptionId String   @unique
+  status               String
+  currentPeriodEnd     DateTime
+  
+  user                 User     @relation(fields: [userId], references: [id])
+  
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model TeamInvitation {
+  id        String   @id @default(cuid())
+  email     String
+  teamId    String
+  team      Team     @relation("TeamInvitations", fields: [teamId], references: [id])
+  inviterId String
+  inviter   User     @relation("InvitationsSent", fields: [inviterId], references: [id])
+  token     String   @unique
+  status    String   @default("PENDING") // PENDING, ACCEPTED, EXPIRED
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+}
